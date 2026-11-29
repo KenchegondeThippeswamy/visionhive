@@ -1,0 +1,68 @@
+---
+- name: Check that local Docker is available
+  ansible.builtin.command: docker info --format '{{ '{{' }}.ServerVersion{{ '}}' }}'
+  changed_when: false
+
+- name: Create local deployment directory writable by the Jenkins container
+  ansible.builtin.file:
+    path: "{{ local_stack_root }}/deploy"
+    state: directory
+    owner: "{{ local_jenkins_uid | default(1000) }}"
+    group: "{{ local_jenkins_uid | default(1000) }}"
+    mode: "0775"
+
+- name: Write local-only SonarQube database environment file
+  ansible.builtin.template:
+    src: local.env.j2
+    dest: "{{ local_stack_root }}/.env"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_gid'] }}"
+    mode: "0600"
+
+- name: Install local Docker Compose stack
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ local_stack_root }}/compose.yml"
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: "{{ ansible_facts['user_gid'] }}"
+    mode: "0644"
+
+- name: Check whether the local Jenkins image already exists
+  ansible.builtin.command:
+    argv:
+      - docker
+      - image
+      - inspect
+      - "{{ local_jenkins_image }}"
+  register: local_jenkins_image_inspect
+  changed_when: false
+  failed_when: false
+
+- name: Build the Jenkins image with Java 21, Maven and pipeline plugins
+  ansible.builtin.command:
+    argv:
+      - docker
+      - build
+      - --tag
+      - "{{ local_jenkins_image }}"
+      - "{{ local_stack_root }}/jenkins"
+  when: local_jenkins_image_inspect.rc != 0
+
+- name: Start the local CI/CD services
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --file
+      - compose.yml
+      - up
+      - --detach
+      - --pull
+      - missing
+  args:
+    chdir: "{{ local_stack_root }}"
+  register: local_compose_up
+  changed_when: >-
+    'Created' in (local_compose_up.stdout + local_compose_up.stderr)
+    or 'Recreated' in (local_compose_up.stdout + local_compose_up.stderr)
+    or 'Started' in (local_compose_up.stdout + local_compose_up.stderr)

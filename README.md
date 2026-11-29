@@ -55,7 +55,7 @@ Write each in `docs/incidents/` (symptom, investigation, root cause, fix, preven
 | 10 | Argo CD GitOps (dev/qa/prod) | `gitops/` | on EKS |
 | 11 | Karpenter (spot) + KEDA scaling on SQS depth | `gitops/` | on EKS |
 | 12 | kube-prometheus-stack, Grafana dashboards, alert rules | `monitoring/` | on EKS |
-| 13 | Jenkins + SonarQube + Nexus on EC2 via Ansible | `ansible/`, `auth-svc/`, `terraform/phase13/` | paid, destroy after |
+| 13 | Jenkins + SonarQube + Nexus local lab via Ansible (optional EC2) | `ansible/`, `auth-svc/`, `local-stack/`, `terraform/phase13/` | free locally; EC2 costs money |
 | 14 | CloudWatch alarm > SNS > Lambda enrichment | `monitoring/` | small |
 | 15 | Serverless flow, ECS Fargate, CloudFormation, CodePipeline | various | small |
 | 16 | Load test, spot interruption, DR runbook, demo video | `tests/`, `docs/` | EKS day |

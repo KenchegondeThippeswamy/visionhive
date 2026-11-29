@@ -2,9 +2,30 @@
 
 ## Scope and architecture
 
-This phase adds a small Maven WAR application in `auth-svc/`, a Jenkins pipeline in the repository root, a standalone Terraform lab in `terraform/phase13/`, and Ansible roles under `ansible/`. Terraform creates an isolated VPC with one public subnet and Internet Gateway (no NAT Gateway), plus one Ubuntu 24.04 EC2 host (default `t3.xlarge`, encrypted 100 GiB gp3 volume); Ansible configures Jenkins, Docker-hosted SonarQube with PostgreSQL, Nexus, Tomcat 10, Nginx, Java and the host firewall. SonarQube, Nexus, Jenkins and Tomcat bind to loopback; Nginx is the only web entry point and its HTTP access is restricted to the operator CIDR. GitHub webhook ranges are optional and separately configurable.
+This phase adds a small Maven WAR application in `auth-svc/`, Jenkins pipelines, and Ansible roles. The default lab runs entirely on your local Docker daemon, stores tool data in local Docker volumes, and does not create AWS resources. A Terraform EC2 variant remains available as an optional, paid extension; skip it when using a Free Tier account.
 
-The EC2 host, public IPv4 address and EBS volume incur charges. Review the plan, use the lab only when needed, and destroy it after the exercise. This stack defaults to a 16 GiB `t3.xlarge`; some Free Tier-only AWS accounts reject larger instance types. A 2 GiB Free Tier type is too small for Jenkins, SonarQube, Nexus and Tomcat together.
+## Run the lab locally (default; no AWS)
+
+The local Ansible playbook builds a Jenkins image with Java 21 and Maven, then starts Jenkins, SonarQube with PostgreSQL, Nexus, Tomcat and an Nginx reverse proxy. Ports are bound only to `127.0.0.1`; tool data survives container restarts in Docker volumes. The deploy directory is `local-stack/deploy/`. Keep Minikube stopped while this memory-intensive lab runs on a small laptop.
+
+Run the built-in Ansible playbook to start the stack:
+
+```sh
+cd ansible
+mkdir -p /tmp/ansible-tmp
+ANSIBLE_LOCAL_TEMP=/tmp/ansible-tmp ansible-playbook -i localhost, local.yml
+cd ..
+```
+
+Open `http://127.0.0.1:8082/` for the local landing page; Jenkins, SonarQube, Nexus and the deployed service are linked there. Port 8080 is already used by the host Jenkins installation. Initial credentials are stored inside their respective containers. Read the Jenkins password with `docker compose -f local-stack/compose.yml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword`; read Nexus's initial password with `docker compose -f local-stack/compose.yml exec nexus cat /nexus-data/admin.password`. SonarQube initially uses `admin` / `admin` and will ask you to change the password. Do not reuse important passwords in this disposable lab.
+
+Configure Jenkins tools as JDK `openjdk-21` at `/opt/java/openjdk` and Maven `maven-3` at `/usr/share/maven`. Add a SonarQube installation named `sonarqube` with URL `http://sonarqube:9000/sonar`, create a Sonar token credential, and configure the SonarQube webhook to `http://jenkins:8080/jenkins/sonarqube-webhook/`. Create hosted Maven repositories in Nexus named `maven-releases` and `maven-snapshots`, and add a Jenkins username/password credential with ID `nexus-publisher` for a Nexus user allowed to publish. Create a Pipeline job from SCM on branch `feature/phase13-classic-cicd`, using `Jenkinsfile.local` as its script path. This pipeline tests coverage, waits for the Sonar quality gate, uploads the WAR to Nexus, and places it in the local Tomcat deployment directory. Check `http://127.0.0.1:8082/auth-svc/health` after a successful build.
+
+GitHub cannot deliver a webhook to a loopback-only service. Trigger the Pipeline manually in this local setup. The cloud extension can use a public webhook if you later choose to provision it. Stop the stack with `docker compose -f local-stack/compose.yml down`; named volumes remain on your machine. Add `-v` only if you intentionally want to delete Jenkins, SonarQube, Nexus and PostgreSQL data.
+
+## Optional EC2 extension (paid; not used by the local lab)
+
+The Terraform configuration creates an isolated VPC and Ubuntu 24.04 EC2 host; Ansible configures Jenkins, Docker-hosted SonarQube, Nexus, Tomcat, Nginx, Java and the host firewall. The host, public IPv4 address and EBS volume can incur charges. A 2 GiB Free Tier instance is too small for all tools together. No EC2 resources are required for the default workflow above.
 
 ## Prepare and provision the temporary host
 
@@ -86,4 +107,4 @@ Destroy also deletes the host's EBS volume and the local Nexus/SonarQube data. D
 
 ## Current completion state
 
-Repository implementation is in progress on `feature/phase13-classic-cicd`. No AWS resources have been provisioned and no live playbook idempotency run, Jenkins job, SonarQube quality-gate pass/fail, Nexus upload, Tomcat deployment or GitHub webhook delivery has been claimed yet. Those checks are required before marking the phase complete.
+The local Docker stack is running on `feature/phase13-classic-cicd`; SonarQube reports `UP`, the local landing page responds, and a second Ansible run reported `changed=0`. The Jenkins Pipeline job and first-time tool configuration still need to be completed. Phase completion also requires a successful build, quality-gate pass/fail demonstration, Nexus upload and Tomcat deployment. This local workflow uses a manual Jenkins trigger because GitHub cannot send a webhook to localhost.

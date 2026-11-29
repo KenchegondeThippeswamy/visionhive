@@ -1,0 +1,12 @@
+---
+- name: Run the Phase 13 CI/CD lab on the local Docker daemon
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars:
+    local_stack_root: "{{ playbook_dir }}/../local-stack"
+    local_jenkins_image: >-
+      visionhive-phase13-jenkins:{{ (lookup('file', local_stack_root ~ '/jenkins/Dockerfile')
+      ~ lookup('file', local_stack_root ~ '/jenkins/plugins.txt')) | hash('sha1') }}
+  roles:
+    - local_stack
