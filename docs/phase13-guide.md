@@ -2,18 +2,20 @@
 
 ## Scope and architecture
 
-This phase adds a small Maven WAR application in `auth-svc/`, a Jenkins pipeline in the repository root, a standalone Terraform lab in `terraform/phase13/`, and Ansible roles under `ansible/`. Terraform creates one Ubuntu 24.04 EC2 host (default `t3.xlarge`, encrypted 100 GiB gp3 volume); Ansible configures Jenkins, Docker-hosted SonarQube with PostgreSQL, Nexus, Tomcat 10, Nginx, Java and the host firewall. SonarQube, Nexus, Jenkins and Tomcat bind to loopback; Nginx is the only web entry point and its HTTP access is restricted to the operator CIDR. GitHub webhook ranges are optional and separately configurable.
+This phase adds a small Maven WAR application in `auth-svc/`, a Jenkins pipeline in the repository root, a standalone Terraform lab in `terraform/phase13/`, and Ansible roles under `ansible/`. Terraform creates an isolated VPC with one public subnet and Internet Gateway (no NAT Gateway), plus one Ubuntu 24.04 EC2 host (default `t3.xlarge`, encrypted 100 GiB gp3 volume); Ansible configures Jenkins, Docker-hosted SonarQube with PostgreSQL, Nexus, Tomcat 10, Nginx, Java and the host firewall. SonarQube, Nexus, Jenkins and Tomcat bind to loopback; Nginx is the only web entry point and its HTTP access is restricted to the operator CIDR. GitHub webhook ranges are optional and separately configurable.
 
-The EC2 host and EBS volume incur charges. The configuration has not been applied to AWS. Review the plan, use the lab only when needed, and destroy it after the exercise. The AWS default VPC must have at least one subnet with a route to the internet gateway.
+The EC2 host, public IPv4 address and EBS volume incur charges. Review the plan, use the lab only when needed, and destroy it after the exercise. This stack defaults to a 16 GiB `t3.xlarge`; some Free Tier-only AWS accounts reject larger instance types. A 2 GiB Free Tier type is too small for Jenkins, SonarQube, Nexus and Tomcat together.
 
 ## Prepare and provision the temporary host
 
-Create an EC2 key pair in the chosen region and set your current public IPv4 CIDR as `/32`. Copy the example variables and edit them:
+Generate the lab SSH key pair and set your current public IPv4 CIDR as `/32`. Terraform registers the public key in EC2; the private key stays local and ignored by Git:
 
 ```sh
 cd terraform/phase13
+ssh-keygen -t ed25519 -f phase13-ansible -N '' -C visionhive-phase13
+chmod 600 phase13-ansible
 cp terraform.tfvars.example terraform.tfvars
-# Set key_name and admin_cidr in terraform.tfvars. Keep the CIDR narrow.
+# Set admin_cidr in terraform.tfvars. Keep the CIDR narrow.
 terraform init
 terraform fmt -check
 terraform validate
@@ -23,17 +25,17 @@ terraform show phase13.tfplan
 
 Only after reviewing the plan and cost, create the host with `terraform apply phase13.tfplan`. Use Terraform's public IP output to create the Ansible inventory. Do not commit `terraform.tfvars`, plans, state, private keys or vault files.
 
-To enable a GitHub webhook, refresh the current `hooks` ranges from GitHub's metadata API and put those ranges in `github_webhook_cidrs` in the Terraform variables and `phase13_github_webhook_cidrs` in Ansible's `group_vars/all/main.yml`. The reverse proxy permits these source ranges only on the Jenkins webhook path; other web pages remain operator-only. If the ranges change, update both lists and apply the Terraform and Ansible changes again.
+To enable a GitHub webhook, refresh the current IPv4 `hooks` ranges from GitHub's metadata API and put those ranges in `github_webhook_cidrs` in Terraform variables and in the ignored `ansible/group_vars/all/phase13-local.yml`. The reverse proxy permits these source ranges only on the Jenkins webhook path; other web pages remain operator-only. If the ranges change, update both lists and apply the Terraform and Ansible changes again.
 
 ## Configure with Ansible
 
-From the repository root, install the declared collections, copy and edit the inventory, create a vault file with a long random PostgreSQL password, then encrypt it:
+From the repository root, install the declared collections, copy and edit the inventory, create a vault file with a long random PostgreSQL password, then encrypt it. Use the private key created above in the inventory:
 
 ```sh
 cd ansible
 ansible-galaxy collection install -r requirements.yml
 cp inventory.ini.example inventory.ini
-# Replace the inventory host and private key path.
+# Replace the inventory host; set the key path to ../terraform/phase13/phase13-ansible.
 cp group_vars/all/vault.yml.example group_vars/all/vault.yml
 # Replace the placeholder with a random password before encrypting.
 ansible-vault encrypt group_vars/all/vault.yml

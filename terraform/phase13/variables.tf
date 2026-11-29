@@ -4,6 +4,16 @@ variable "region" {
   default     = "ap-southeast-2"
 }
 
+variable "vpc_cidr" {
+  description = "CIDR for the isolated, single-subnet Phase 13 lab VPC."
+  type        = string
+  default     = "10.13.0.0/16"
+  validation {
+    condition     = can(cidrnetmask(var.vpc_cidr)) ? tonumber(split("/", var.vpc_cidr)[1]) == 16 : false
+    error_message = "vpc_cidr must be a valid IPv4 /16."
+  }
+}
+
 variable "instance_type" {
   description = "One 16 GiB host for Jenkins, SonarQube, Nexus and Tomcat. Stop or destroy it when the lab is idle."
   type        = string
@@ -11,8 +21,15 @@ variable "instance_type" {
 }
 
 variable "key_name" {
-  description = "Existing EC2 key pair used for Ansible over SSH."
+  description = "Dedicated EC2 key pair name registered by this stack for Ansible SSH."
   type        = string
+  default     = "visionhive-phase13-ansible"
+}
+
+variable "public_key_path" {
+  description = "Path to the generated SSH public key, relative to terraform/phase13."
+  type        = string
+  default     = "phase13-ansible.pub"
 }
 
 variable "admin_cidr" {

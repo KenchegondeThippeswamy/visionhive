@@ -1,16 +1,5 @@
-data "aws_vpc" "default" {
-  default = true
-}
-
-data "aws_subnets" "default" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
-  }
-}
-
-data "aws_subnet" "selected" {
-  id = sort(data.aws_subnets.default.ids)[0]
+data "aws_availability_zones" "available" {
+  state = "available"
 }
 
 data "aws_ami" "ubuntu" {
@@ -28,10 +17,51 @@ data "aws_ami" "ubuntu" {
   }
 }
 
+resource "aws_key_pair" "ansible" {
+  key_name   = var.key_name
+  public_key = file(var.public_key_path)
+}
+
+resource "aws_vpc" "phase13" {
+  cidr_block           = var.vpc_cidr
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+  tags                 = { Name = "visionhive-phase13" }
+}
+
+resource "aws_internet_gateway" "phase13" {
+  vpc_id = aws_vpc.phase13.id
+  tags   = { Name = "visionhive-phase13" }
+}
+
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.phase13.id
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, 1)
+  availability_zone       = data.aws_availability_zones.available.names[0]
+  map_public_ip_on_launch = true
+  tags                    = { Name = "visionhive-phase13-public" }
+}
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.phase13.id
+  tags   = { Name = "visionhive-phase13-public" }
+}
+
+resource "aws_route" "internet" {
+  route_table_id         = aws_route_table.public.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.phase13.id
+}
+
+resource "aws_route_table_association" "public" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
+}
+
 resource "aws_security_group" "ci" {
   name_prefix = "visionhive-phase13-"
   description = "Restricted ingress for the temporary VisionHive classic CI/CD lab"
-  vpc_id      = data.aws_vpc.default.id
+  vpc_id      = aws_vpc.phase13.id
 
   ingress {
     description = "SSH for Ansible from the operator IP only"
@@ -98,8 +128,8 @@ resource "aws_iam_instance_profile" "ssm" {
 resource "aws_instance" "ci" {
   ami                         = data.aws_ami.ubuntu.id
   instance_type               = var.instance_type
-  key_name                    = var.key_name
-  subnet_id                   = data.aws_subnet.selected.id
+  key_name                    = aws_key_pair.ansible.key_name
+  subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.ci.id]
   iam_instance_profile        = aws_iam_instance_profile.ssm.name
   associate_public_ip_address = true
@@ -118,4 +148,6 @@ resource "aws_instance" "ci" {
   }
 
   tags = { Name = "visionhive-phase13-ci" }
+
+  depends_on = [aws_route_table_association.public]
 }
