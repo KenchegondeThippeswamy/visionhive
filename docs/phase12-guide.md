@@ -19,6 +19,17 @@ helm upgrade --install vh-observability prometheus-community/kube-prometheus-sta
 kubectl apply -k monitoring
 ```
 
+Install Loki and Alloy using their pinned local chart versions and checked-in values:
+
+```sh
+helm upgrade --install loki grafana/loki --version 7.7.0 \
+  --namespace monitoring --create-namespace \
+  --values monitoring/helm/loki-values-minikube.yaml
+helm upgrade --install vh-alloy grafana/alloy --version 1.16.0 \
+  --namespace monitoring \
+  --values monitoring/helm/alloy-values.yaml
+```
+
 If Argo CD owns the VisionHive release, configure its values to enable ServiceMonitors and add the `release: vh-observability` ServiceMonitor label, then sync the application. Do not make a second Helm release for the VisionHive application chart.
 
 The ServiceMonitor endpoint uses `/metrics/` with a trailing slash because the application mounts `/metrics` and redirects to `/metrics/`. The worker target is absent while KEDA scales the worker to zero; that is expected. Generate queue work to bring the worker up before checking its scrape target.
@@ -73,7 +84,7 @@ kubectl -n monitoring get daemonset,pods,svc | grep -E 'alloy|loki'
 kubectl -n monitoring logs daemonset/vh-alloy --all-containers --since=10m
 ```
 
-The Alloy chart may name the DaemonSet differently; use `kubectl -n monitoring get daemonset` if the example name does not match. Alloy should discover pod targets and push to `http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push`. If logs are visible in Loki already, preserve that working configuration while resolving any config-reloader sidecar issue.
+The Alloy chart may name the DaemonSet differently; use `kubectl -n monitoring get daemonset` if the example name does not match. Alloy should discover pod targets and push to `http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push`. The Loki gateway's NGINX resolver must be a DNS server IP. The checked-in Minikube override uses the CoreDNS Service address `10.96.0.10`; confirm the current address with `kubectl get svc kube-dns -n kube-system` before applying it to a cluster with a different Service CIDR. It also removes the chart's hard gateway anti-affinity, which otherwise prevents rolling updates on Minikube's single node.
 
 ## EKS notes
 
@@ -92,4 +103,12 @@ Do these exercises only against the local Minikube deployment and restore the or
 
 ## Phase completion record
 
-The working notes for this branch report that the stack, ServiceMonitors, five initial rules, Loki ingestion/querying, and local receiver are installed or validated. They also report instability in the operator, Prometheus and Grafana, an Upload Service scrape issue, Alloy reload issues, and pending Alertmanager delivery and Grafana datasource checks. This repository update supplies the receiver route, Grafana datasource/dashboard provisioning, a worker-error rule, and the node/pod/availability panels. Re-run the checks above on Minikube and update this record with the observed results before calling the live deployment complete.
+Latest Minikube verification for this branch:
+
+- Node is `Ready`; the stack's Grafana (3/3), Prometheus (2/2), Alertmanager (2/2), Operator, kube-state-metrics and node-exporter are running. Loki (2/2), its gateway, and Alloy (2/2) are also running.
+- Prometheus discovers both API Gateway pods and Upload Service at `/metrics/`; the worker target is absent while KEDA has scaled the worker to zero.
+- Grafana's Prometheus and Loki datasources both passed their health checks, and the VisionHive dashboard is provisioned and searchable.
+- Loki returns VisionHive pod logs with `namespace`, `pod` and `container` labels for `{namespace="visionhive"}`.
+- Alertmanager accepted the local webhook configuration, and a synthetic alert was received by the local receiver with HTTP 200.
+
+The webhook receiver is a local test sink; Slack and External Secrets are not configured. SQS/CloudWatch DLQ and backlog metrics are deferred, and the four break-fix labs above have not yet been recorded in `docs/incidents/`. Run those labs before claiming that the full Phase 12 “done when” criteria are complete.

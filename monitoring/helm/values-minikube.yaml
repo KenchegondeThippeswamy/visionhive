@@ -2,6 +2,10 @@
 
 grafana:
   enabled: true
+  defaultDashboardsEnabled: false
+  image:
+    tag: "11.2.0"
+    pullPolicy: IfNotPresent
   resources:
     requests:
       cpu: 50m
@@ -15,6 +19,16 @@ grafana:
       label: grafana_dashboard
       labelValue: "1"
       searchNamespace: ALL
+  livenessProbe:
+    failureThreshold: 6
+    initialDelaySeconds: 120
+    periodSeconds: 10
+    timeoutSeconds: 10
+  readinessProbe:
+    failureThreshold: 6
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 10
   additionalDataSources:
     - name: Loki
       type: loki
@@ -24,6 +38,16 @@ grafana:
 
 prometheusOperator:
   enabled: true
+  livenessProbe:
+    failureThreshold: 6
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 10
+  readinessProbe:
+    failureThreshold: 6
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 10
   resources:
     requests:
       cpu: 50m
@@ -60,6 +84,7 @@ alertmanager:
       group_interval: 1m
       repeat_interval: 1h
     receivers:
+      - name: "null"
       - name: visionhive-webhook
         webhook_configs:
           - url: http://alert-receiver.monitoring.svc.cluster.local:8080/
@@ -78,6 +103,16 @@ kubeStateMetrics:
   enabled: true
 
 kube-state-metrics:
+  livenessProbe:
+    failureThreshold: 6
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 10
+  readinessProbe:
+    failureThreshold: 6
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 10
   resources:
     requests:
       cpu: 25m
