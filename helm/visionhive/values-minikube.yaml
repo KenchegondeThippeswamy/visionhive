@@ -11,6 +11,14 @@ ingress:
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: 10m
 
+# Phase 12: select these monitors with the kube-prometheus-stack release.
+monitoring:
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    labels:
+      release: vh-observability
+
 # Phase 11: KEDA SQS autoscaling for the local Minikube environment.
 services:
   ingest-worker:

@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: monitoring
+
+resources:
+  - helm/alert-receiver.yaml
+  - rules/visionhive-alerts.yaml
+
+configMapGenerator:
+  - name: visionhive-application-dashboard
+    files:
+      - dashboards/visionhive-application-monitoring.json
+    options:
+      labels:
+        grafana_dashboard: "1"

@@ -54,6 +54,15 @@ spec:
 
     - name: visionhive.kubernetes
       rules:
+        - alert: VisionHiveWorkerJobErrors
+          expr: increase(worker_jobs_processed_total{result="error"}[10m]) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "VisionHive ingest worker is failing jobs"
+            description: "The ingest worker reported one or more failed jobs in the last ten minutes."
+
         - alert: VisionHivePodRestarting
           expr: increase(kube_pod_container_status_restarts_total{namespace="visionhive"}[10m]) > 2
           for: 2m
