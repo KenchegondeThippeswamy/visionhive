@@ -1,0 +1,75 @@
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    client_max_body_size 50m;
+
+    location = / {
+        allow {{ phase13_admin_cidr }};
+        deny all;
+        default_type text/html;
+        return 200 '<!doctype html><html><body><h1>VisionHive Phase 13</h1><ul><li><a href="/auth-svc/health">auth-svc</a></li><li><a href="/jenkins/">Jenkins</a></li><li><a href="/sonar/">SonarQube</a></li><li><a href="/nexus/">Nexus</a></li></ul></body></html>';
+    }
+
+    location /auth-svc/ {
+        allow {{ phase13_admin_cidr }};
+        deny all;
+        proxy_pass http://127.0.0.1:8082/auth-svc/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /jenkins/ {
+        allow {{ phase13_admin_cidr }};
+        deny all;
+        proxy_pass http://127.0.0.1:8080/jenkins/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 90s;
+    }
+
+    location = /jenkins/sonarqube-webhook/ {
+        allow {{ phase13_admin_cidr }};
+        allow 172.16.0.0/12;
+        deny all;
+        proxy_pass http://127.0.0.1:8080/jenkins/sonarqube-webhook/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location = /jenkins/github-webhook/ {
+        {% for cidr in phase13_github_webhook_cidrs %}
+        allow {{ cidr }};
+        {% endfor %}
+        deny all;
+        proxy_pass http://127.0.0.1:8080/jenkins/github-webhook/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /sonar/ {
+        allow {{ phase13_admin_cidr }};
+        deny all;
+        proxy_pass http://127.0.0.1:9000/sonar/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /nexus/ {
+        allow {{ phase13_admin_cidr }};
+        deny all;
+        proxy_pass http://127.0.0.1:8081/nexus/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}

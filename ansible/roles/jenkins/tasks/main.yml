@@ -1,0 +1,82 @@
+---
+- name: Install Jenkins signing key
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download Jenkins signing key
+  ansible.builtin.get_url:
+    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+    dest: /etc/apt/keyrings/jenkins.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure Jenkins LTS apt repository
+  ansible.builtin.deb822_repository:
+    name: jenkins
+    types: [deb]
+    uris: [https://pkg.jenkins.io/debian-stable]
+    suites: [binary/]
+    components: []
+    architectures: [amd64]
+    signed_by: /etc/apt/keyrings/jenkins.asc
+    state: present
+
+- name: Install Jenkins
+  ansible.builtin.apt:
+    name: jenkins
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure Jenkins reverse-proxy prefix
+  ansible.builtin.file:
+    path: /etc/systemd/system/jenkins.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Set Jenkins service options
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/jenkins.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Service]
+      Environment="JENKINS_PREFIX=/jenkins"
+      Environment="JAVA_OPTS=-Djava.awt.headless=true -Xms512m -Xmx1g"
+  notify:
+    - Reload systemd
+    - Restart Jenkins
+
+- name: Ensure Jenkins plugin directory is writable by Jenkins
+  ansible.builtin.file:
+    path: /var/lib/jenkins/plugins
+    state: directory
+    owner: jenkins
+    group: jenkins
+    mode: "0755"
+
+- name: Install required Jenkins plugins
+  ansible.builtin.command:
+    argv:
+      - jenkins-plugin-cli
+      - --plugins
+      - "{{ jenkins_plugins | join(' ') }}"
+      - --plugin-download-directory
+      - /var/lib/jenkins/plugins
+  become_user: jenkins
+  register: plugin_install
+  changed_when: "'Downloaded' in plugin_install.stdout or 'Installing' in plugin_install.stdout"
+
+- name: Enable and start Jenkins
+  ansible.builtin.service:
+    name: jenkins
+    state: started
+    enabled: true

@@ -1,0 +1,10 @@
+---
+- name: Reconcile Phase 13 Compose stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/visionhive/phase13
+    files:
+      - compose.yml
+    env_files:
+      - /etc/visionhive-phase13.env
+    state: present
+    pull: missing

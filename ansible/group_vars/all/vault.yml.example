@@ -1,0 +1,5 @@
+---
+# Copy to vault.yml, replace the generated value, then encrypt it:
+#   cp group_vars/all/vault.yml.example group_vars/all/vault.yml
+#   ansible-vault encrypt group_vars/all/vault.yml
+vault_sonar_db_password: REPLACE_WITH_A_LONG_RANDOM_PASSWORD

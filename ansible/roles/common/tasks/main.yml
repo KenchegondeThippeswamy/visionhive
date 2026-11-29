@@ -1,0 +1,94 @@
+---
+- name: Install base operating system packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - python3-debian
+      - ufw
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Apply SSH key-only hardening
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/60-visionhive-phase13.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart SSH
+
+- name: Set kernel settings required by SonarQube Elasticsearch
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-sonarqube.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      vm.max_map_count=524288
+      fs.file-max=131072
+
+- name: Apply SonarQube vm.max_map_count setting immediately
+  ansible.posix.sysctl:
+    name: vm.max_map_count
+    value: "524288"
+    state: present
+    sysctl_file: /etc/sysctl.d/99-sonarqube.conf
+    reload: true
+
+- name: Apply SonarQube fs.file-max setting immediately
+  ansible.posix.sysctl:
+    name: fs.file-max
+    value: "131072"
+    state: present
+    sysctl_file: /etc/sysctl.d/99-sonarqube.conf
+    reload: true
+
+- name: Permit SSH only from the Terraform operator CIDR
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    from_ip: "{{ phase13_admin_cidr }}"
+
+- name: Restrict Nginx HTTP access to the Terraform operator CIDR
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+    from_ip: "{{ phase13_admin_cidr }}"
+
+- name: Permit GitHub webhook source ranges through UFW when configured
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+    from_ip: "{{ item }}"
+  loop: "{{ phase13_github_webhook_cidrs }}"
+
+- name: Permit same-host Docker callback traffic to Nginx
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+    from_ip: 172.16.0.0/12
+
+- name: Enable UFW with inbound traffic denied by default
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Enable unattended security upgrades
+  ansible.builtin.service:
+    name: unattended-upgrades
+    state: started
+    enabled: true

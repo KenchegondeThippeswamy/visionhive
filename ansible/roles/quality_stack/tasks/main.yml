@@ -1,0 +1,51 @@
+---
+- name: Install Docker Engine and Compose plugin
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Create Phase 13 Compose directory
+  ansible.builtin.file:
+    path: /opt/visionhive/phase13
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Create protected environment file for SonarQube database
+  ansible.builtin.template:
+    src: phase13.env.j2
+    dest: /etc/visionhive-phase13.env
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reconcile Phase 13 Compose stack
+
+- name: Install Compose definition
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/visionhive/phase13/compose.yml
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Reconcile Phase 13 Compose stack
+
+- name: Run SonarQube, PostgreSQL and Nexus
+  community.docker.docker_compose_v2:
+    project_src: /opt/visionhive/phase13
+    files:
+      - compose.yml
+    env_files:
+      - /etc/visionhive-phase13.env
+    state: present
+    pull: missing
