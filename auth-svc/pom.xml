@@ -69,7 +69,7 @@
             <goals><goal>check</goal></goals>
             <configuration>
               <excludes>
-                <exclude>com/visionhive/auth/AuthSvcApplication</exclude>
+                <exclude>**/AuthSvcApplication.class</exclude>
               </excludes>
               <rules>
                 <rule>
