@@ -33,7 +33,7 @@ pipeline {
             steps {
                 dir('auth-svc') {
                     withSonarQubeEnv('sonarqube') {
-                        sh 'mvn --batch-mode sonar:sonar'
+                        sh 'mvn --batch-mode org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar'
                     }
                 }
             }
