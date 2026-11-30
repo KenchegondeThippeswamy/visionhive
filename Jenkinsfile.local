@@ -33,16 +33,8 @@ pipeline {
             steps {
                 dir('auth-svc') {
                     withSonarQubeEnv('sonarqube') {
-                        sh 'mvn --batch-mode org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar'
+                        sh 'mvn --batch-mode org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600'
                     }
-                }
-            }
-        }
-
-        stage('SonarQube quality gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
                 }
             }
         }
