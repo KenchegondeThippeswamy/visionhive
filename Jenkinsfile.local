@@ -6,11 +6,6 @@ pipeline {
         disableConcurrentBuilds()
     }
 
-    tools {
-        jdk 'openjdk-21'
-        maven 'maven-3'
-    }
-
     environment {
         NEXUS_URL = 'http://nexus:8081/nexus'
     }
