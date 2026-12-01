@@ -1,0 +1,17 @@
+# NGINX's resolver directive requires a DNS server IP, not a Kubernetes DNS name.
+# This is the default Minikube CoreDNS Service address; check it with:
+#   kubectl get svc kube-dns -n kube-system -o wide
+gateway:
+  # Minikube is a single-node cluster; remove the chart's hard anti-affinity so
+  # the gateway can run on that one node. Zero surge deletes the old pod before
+  # its replacement schedules, avoiding the old pod's anti-affinity rule.
+  deploymentStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution: []
+  nginxConfig:
+    resolver: 10.96.0.10
