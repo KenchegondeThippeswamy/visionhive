@@ -1,0 +1,10 @@
+---
+- name: Install OpenJDK 21 for Jenkins, Maven and Tomcat
+  ansible.builtin.apt:
+    name:
+      - fontconfig
+      - openjdk-21-jdk
+      - maven
+    state: present
+    update_cache: true
+    cache_valid_time: 3600

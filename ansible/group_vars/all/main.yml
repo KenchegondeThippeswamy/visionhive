@@ -1,0 +1,20 @@
+---
+phase13_admin_cidr: "{{ lookup('env', 'PHASE13_ADMIN_CIDR') }}"
+phase13_github_webhook_cidrs: []
+phase13_sonar_db_password: "{{ vault_sonar_db_password }}"
+
+sonarqube_image: "sonarqube:26.11.0.134175-community"
+postgres_image: "postgres:16-alpine"
+nexus_image: "sonatype/nexus3:3.98.3"
+sonar_db_name: sonarqube
+sonar_db_user: sonar
+
+jenkins_plugins:
+  - workflow-aggregator
+  - git
+  - credentials-binding
+  - junit
+  - coverage
+  - sonar
+  - github
+  - pipeline-stage-view

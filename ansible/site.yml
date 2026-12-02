@@ -1,0 +1,11 @@
+---
+- name: Configure the VisionHive Phase 13 CI/CD host
+  hosts: phase13
+  become: true
+  roles:
+    - common
+    - java
+    - jenkins
+    - quality_stack
+    - tomcat
+    - nginx

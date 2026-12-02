@@ -1,0 +1,44 @@
+---
+- name: Install Tomcat 10
+  ansible.builtin.apt:
+    name: tomcat10
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure Tomcat on loopback port 8082
+  ansible.builtin.replace:
+    path: /etc/tomcat10/server.xml
+    regexp: '(<Connector port=")8080(\")'
+    replace: '\g<1>8082\g<2>'
+  notify: Restart Tomcat
+
+- name: Bind Tomcat only on loopback
+  ansible.builtin.replace:
+    path: /etc/tomcat10/server.xml
+    regexp: '(<Connector port="8082")'
+    replace: '\1 address="127.0.0.1"'
+  notify: Restart Tomcat
+
+- name: Install restricted auth-svc deployment helper
+  ansible.builtin.template:
+    src: deploy-auth-svc.sh.j2
+    dest: /usr/local/sbin/deploy-auth-svc
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Allow Jenkins to deploy only through the validation helper
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/jenkins-auth-svc-deploy
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+    content: "jenkins ALL=(root) NOPASSWD: /usr/local/sbin/deploy-auth-svc *\n"
+
+- name: Enable and start Tomcat
+  ansible.builtin.service:
+    name: tomcat10
+    state: started
+    enabled: true

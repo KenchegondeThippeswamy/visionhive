@@ -1,0 +1,78 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        NEXUS_URL = 'http://nexus:8081/nexus'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+
+        stage('Test and coverage gate') {
+            steps {
+                dir('auth-svc') {
+                    sh 'mvn --batch-mode clean verify'
+                }
+            }
+            post {
+                always {
+                    junit testResults: 'auth-svc/target/surefire-reports/*.xml', allowEmptyResults: true
+                    archiveArtifacts artifacts: 'auth-svc/target/site/jacoco/**', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('SonarQube analysis') {
+            steps {
+                dir('auth-svc') {
+                    withSonarQubeEnv('sonarqube') {
+                        sh 'mvn --batch-mode org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600'
+                    }
+                }
+            }
+        }
+
+        stage('Publish JaCoCo report') {
+            steps {
+                recordCoverage(
+                    tools: [[parser: 'JACOCO', pattern: 'auth-svc/target/site/jacoco/jacoco.xml']],
+                    id: 'jacoco',
+                    name: 'JaCoCo Coverage',
+                    qualityGates: [[threshold: 60.0, metric: 'LINE', baseline: 'PROJECT', criticality: 'FAILURE']]
+                )
+            }
+        }
+
+        stage('Publish to Nexus') {
+            when { anyOf { branch 'main'; branch 'feature/phase13-classic-cicd' } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'nexus-publisher', usernameVariable: 'NEXUS_USERNAME', passwordVariable: 'NEXUS_PASSWORD')]) {
+                    dir('auth-svc') {
+                        sh '''#!/bin/sh
+                            set +x
+                            cat > "$WORKSPACE/auth-svc/.mvn-settings.xml" <<EOF
+<settings><servers><server><id>nexus-releases</id><username>${NEXUS_USERNAME}</username><password>${NEXUS_PASSWORD}</password></server><server><id>nexus-snapshots</id><username>${NEXUS_USERNAME}</username><password>${NEXUS_PASSWORD}</password></server></servers></settings>
+EOF
+                            trap 'rm -f "$WORKSPACE/auth-svc/.mvn-settings.xml"' EXIT
+                            mvn --batch-mode -s .mvn-settings.xml deploy -DskipTests
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to local Tomcat') {
+            when { anyOf { branch 'main'; branch 'feature/phase13-classic-cicd' } }
+            steps {
+                sh 'install -m 0644 auth-svc/target/auth-svc.war /deploy/auth-svc.war'
+            }
+        }
+    }
+}

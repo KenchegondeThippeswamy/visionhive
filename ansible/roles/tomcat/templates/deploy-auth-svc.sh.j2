@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$#" -ne 1 ]]; then
+  echo "usage: deploy-auth-svc <workspace>/auth-svc/target/auth-svc.war" >&2
+  exit 2
+fi
+
+artifact="$(realpath -- "$1")"
+case "$artifact" in
+  /var/lib/jenkins/workspace/*/auth-svc/target/auth-svc.war) ;;
+  *) echo "refusing artifact outside a Jenkins auth-svc workspace" >&2; exit 2 ;;
+esac
+test -s "$artifact"
+install -o tomcat -g tomcat -m 0644 "$artifact" /var/lib/tomcat10/webapps/auth-svc.war
