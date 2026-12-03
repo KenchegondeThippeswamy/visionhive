@@ -52,8 +52,7 @@ pipeline {
         }
 
         stage('Publish to Nexus') {
-            when { anyOf { branch 'main'; branch 'feature/phase13-classic-cicd' } }
-            steps {
+                        steps {
                 withCredentials([usernamePassword(credentialsId: 'nexus-publisher', usernameVariable: 'NEXUS_USERNAME', passwordVariable: 'NEXUS_PASSWORD')]) {
                     dir('auth-svc') {
                         sh '''#!/bin/sh
@@ -70,8 +69,7 @@ EOF
         }
 
         stage('Deploy to local Tomcat') {
-            when { anyOf { branch 'main'; branch 'feature/phase13-classic-cicd' } }
-            steps {
+                        steps {
                 sh 'install -m 0644 auth-svc/target/auth-svc.war /deploy/auth-svc.war'
             }
         }
