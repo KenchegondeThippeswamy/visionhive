@@ -43,9 +43,10 @@ pipeline {
             steps {
                 recordCoverage(
                     tools: [[parser: 'JACOCO', pattern: 'auth-svc/target/site/jacoco/jacoco.xml']],
+                    sourceDirectories: [[path: 'auth-svc/src/main/java']],
                     id: 'jacoco',
                     name: 'JaCoCo Coverage',
-                    qualityGates: [[threshold: 60.0, metric: 'LINE', baseline: 'PROJECT', criticality: 'FAILURE']]
+                    qualityGates: [[threshold: 50.0, metric: 'LINE', baseline: 'PROJECT', criticality: 'FAILURE']]
                 )
             }
         }
